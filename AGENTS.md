@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules (OpinaFlix)
+
+- TMDB is called only from `src/lib/tmdb.server.ts` via `createServerFn` wrappers in `src/lib/tmdb.functions.ts`; the token never reaches the browser.
+- TMDB calls are restricted to the TV allowlist in `src/lib/tmdb.shared.ts` (`assertTvEndpoint`); never add movie or multi-search endpoints — the product catalogs series only.
+- TMDB server functions return a `TmdbResult` (`ok`/`error`) instead of throwing, so screens can show friendly empty/error states.
+- Profile photos live in the private `avatars` bucket under `{userId}/`; `profiles.avatar_url` stores the object path and the UI renders short-lived signed URLs (public buckets are blocked in this workspace).
+- Signed-in screens live under `src/routes/_authenticated/` (client-only gate redirecting to `/auth`); users without a username are sent to `/perfil` after sign-in.
