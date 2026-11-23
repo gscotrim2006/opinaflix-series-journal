@@ -14,6 +14,65 @@ export type Database = {
   }
   public: {
     Tables: {
+      catalogacoes: {
+        Row: {
+          created_at: string
+          data_visualizacao: string | null
+          episode_number: number | null
+          episode_title: string | null
+          id: string
+          nota: number | null
+          review: string | null
+          season_number: number | null
+          series_poster: string | null
+          series_title: string | null
+          tipo: string
+          tmdb_series_id: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          data_visualizacao?: string | null
+          episode_number?: number | null
+          episode_title?: string | null
+          id?: string
+          nota?: number | null
+          review?: string | null
+          season_number?: number | null
+          series_poster?: string | null
+          series_title?: string | null
+          tipo: string
+          tmdb_series_id: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          data_visualizacao?: string | null
+          episode_number?: number | null
+          episode_title?: string | null
+          id?: string
+          nota?: number | null
+          review?: string | null
+          season_number?: number | null
+          series_poster?: string | null
+          series_title?: string | null
+          tipo?: string
+          tmdb_series_id?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalogacoes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null

@@ -36,3 +36,4 @@ use the editor.
 - TMDB server functions return a `TmdbResult` (`ok`/`error`) instead of throwing, so screens can show friendly empty/error states.
 - Profile photos live in the private `avatars` bucket under `{userId}/`; `profiles.avatar_url` stores the object path and the UI renders short-lived signed URLs (public buckets are blocked in this workspace).
 - Signed-in screens live under `src/routes/_authenticated/` (client-only gate redirecting to `/auth`); users without a username are sent to `/perfil` after sign-in.
+- Catalogações are written from the browser client straight into `catalogacoes` (RLS: owner-only CRUD, no UNIQUE so repeats are allowed); star↔nota conversion and field validation live in `src/lib/catalogacao.ts` so the modal and tests share one rule set.

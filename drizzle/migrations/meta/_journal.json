@@ -15,6 +15,13 @@
       "when": 1795359043142,
       "tag": "0001_avatars_storage_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795455959016,
+      "tag": "0002_create_catalogacoes",
+      "breakpoints": true
     }
   ]
 }

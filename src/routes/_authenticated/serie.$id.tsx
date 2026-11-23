@@ -1,13 +1,15 @@
 import { Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Suspense } from "react";
-import { ArrowLeft, CalendarDays, Clock, Clapperboard, Layers, RefreshCw, Star, Tv, WifiOff } from "lucide-react";
+import { Suspense, useState } from "react";
+import { ArrowLeft, BookmarkPlus, CalendarDays, Clock, Clapperboard, Layers, RefreshCw, Star, Tv, WifiOff } from "lucide-react";
 
+import { CatalogarDialog } from "@/components/opinaflix/CatalogarDialog";
 import { PosterImage } from "@/components/opinaflix/SeriesCard";
 import { SectionTitle } from "@/components/opinaflix/SectionTitle";
 import { StateMessage } from "@/components/opinaflix/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { CatalogTarget } from "@/lib/catalogacao";
 import { seasonQueryOptions, seriesDetailsQueryOptions } from "@/lib/series-queries";
 import { statusLabel, type SeasonSummary } from "@/lib/tmdb.shared";
 import { cn } from "@/lib/utils";
@@ -62,6 +64,7 @@ function SeriesPage() {
   const { data: result, isFetching } = useSuspenseQuery(seriesDetailsQueryOptions(seriesId));
   const queryClient = useQueryClient();
   const navigate = useNavigate({ from: "/serie/$id" });
+  const [catalogTarget, setCatalogTarget] = useState<CatalogTarget | null>(null);
 
   if (!result.ok) {
     return (
@@ -150,6 +153,15 @@ function SeriesPage() {
 
             <h2 className="mt-6 text-sm font-semibold uppercase tracking-widest text-muted-foreground">Sinopse</h2>
             <p className="mt-2 max-w-2xl leading-relaxed text-foreground/90">{s.overview || "Sinopse indisponível para esta série."}</p>
+
+            <Button
+              variant="brand"
+              size="lg"
+              className="mt-6"
+              onClick={() => setCatalogTarget({ tipo: "serie", seriesId, seriesTitle: s.name, seriesPoster: s.posterUrl })}
+            >
+              <BookmarkPlus aria-hidden="true" /> Catalogar Série
+            </Button>
           </div>
         </div>
       </section>
@@ -180,11 +192,27 @@ function SeriesPage() {
               ))}
             </div>
             <Suspense key={selected} fallback={<EpisodesSkeleton />}>
-              <EpisodeList seriesId={seriesId} seasonNumber={selected} />
+              <EpisodeList
+                seriesId={seriesId}
+                seasonNumber={selected}
+                onCatalog={(ep) =>
+                  setCatalogTarget({
+                    tipo: "episodio",
+                    seriesId,
+                    seriesTitle: s.name,
+                    seriesPoster: s.posterUrl,
+                    seasonNumber: selected,
+                    episodeNumber: ep.episodeNumber,
+                    episodeTitle: ep.name,
+                  })
+                }
+              />
             </Suspense>
           </>
         )}
       </section>
+
+      <CatalogarDialog target={catalogTarget} onOpenChange={(open) => !open && setCatalogTarget(null)} />
     </main>
   );
 }
@@ -195,7 +223,15 @@ function formatDate(date: string | null): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-function EpisodeList({ seriesId, seasonNumber }: { seriesId: number; seasonNumber: number }) {
+function EpisodeList({
+  seriesId,
+  seasonNumber,
+  onCatalog,
+}: {
+  seriesId: number;
+  seasonNumber: number;
+  onCatalog: (episode: { episodeNumber: number; name: string }) => void;
+}) {
   const { data: result, isFetching } = useSuspenseQuery(seasonQueryOptions(seriesId, seasonNumber));
   const queryClient = useQueryClient();
 
@@ -248,6 +284,15 @@ function EpisodeList({ seriesId, seasonNumber }: { seriesId: number; seasonNumbe
                     {ep.rating ? <span className="flex items-center gap-1"><Star className="size-3.5 fill-star text-star" aria-hidden="true" />{ep.rating.toFixed(1)}</span> : null}
                   </p>
                   <p className="mt-2 line-clamp-3 text-sm text-foreground/85">{ep.overview || "Sinopse indisponível."}</p>
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => onCatalog({ episodeNumber: ep.episodeNumber, name: ep.name })}
+                    aria-label={`Catalogar episódio ${ep.episodeNumber}: ${ep.name}`}
+                  >
+                    <BookmarkPlus aria-hidden="true" /> Catalogar Episódio
+                  </Button>
                 </div>
               </li>
             );
