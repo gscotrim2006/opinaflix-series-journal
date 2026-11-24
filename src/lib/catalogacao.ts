@@ -3,10 +3,13 @@
  * Funções puras, usadas pelo modal e pelos testes.
  */
 import { format, isValid, parseISO } from "date-fns";
+import { queryOptions } from "@tanstack/react-query";
 
-import type { TablesInsert } from "@/integrations/supabase/types";
+import { supabase } from "@/integrations/supabase/client";
+import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 
 export type CatalogacaoTipo = "serie" | "episodio";
+export type CatalogacaoRow = Tables<"catalogacoes">;
 
 export const REVIEW_MAX_LENGTH = 2000;
 export const STAR_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] as const;
@@ -32,6 +35,31 @@ export function formatStars(stars: number | null): string {
   if (stars === null) return "Sem nota";
   const n = stars.toLocaleString("pt-BR", { minimumFractionDigits: stars % 1 ? 1 : 0 });
   return `${n} ${stars <= 1 ? "estrela" : "estrelas"}`;
+}
+
+/** Código curto do episódio: "T1 E03" ou "Especial E01". */
+export function formatEpisodeCode(seasonNumber: number, episodeNumber: number): string {
+  const ep = `E${String(episodeNumber).padStart(2, "0")}`;
+  return seasonNumber === 0 ? `Especial ${ep}` : `T${seasonNumber} ${ep}`;
+}
+
+/** Converte "aaaa-mm-dd" do banco em Date local sem deslocamento de fuso. */
+export function parseIsoDateLocal(value: string | null): Date | undefined {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return undefined;
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return undefined;
+  }
+  return date;
+}
+
+/** Formata "aaaa-mm-dd" para exibição em português ("20 de nov. de 2026"). */
+export function formatCatalogacaoDate(value: string | null): string | null {
+  const date = parseIsoDateLocal(value);
+  if (!date) return null;
+  return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 /**
@@ -94,3 +122,57 @@ export function buildCatalogacaoInsert(
     review: fields.review,
   };
 }
+
+export function buildCatalogacaoUpdate(fields: {
+  nota: number | null;
+  dataVisualizacao: string | null;
+  review: string | null;
+}): TablesUpdate<"catalogacoes"> {
+  return {
+    nota: fields.nota,
+    data_visualizacao: fields.dataVisualizacao,
+    review: fields.review,
+  };
+}
+
+/** Reconstrói o alvo do modal a partir de um registro salvo (editar ou reassistir). */
+export function catalogTargetFromRow(
+  row: CatalogacaoRow,
+  fallback: { seriesTitle: string; seriesPoster: string | null },
+): CatalogTarget {
+  const seriesTitle = row.series_title || fallback.seriesTitle;
+  const seriesPoster = row.series_poster ?? fallback.seriesPoster;
+  if (row.tipo === "episodio" && row.season_number !== null && row.episode_number !== null) {
+    return {
+      tipo: "episodio",
+      seriesId: row.tmdb_series_id,
+      seriesTitle,
+      seriesPoster,
+      seasonNumber: row.season_number,
+      episodeNumber: row.episode_number,
+      episodeTitle: row.episode_title || `Episódio ${row.episode_number}`,
+    };
+  }
+  return { tipo: "serie", seriesId: row.tmdb_series_id, seriesTitle, seriesPoster };
+}
+
+export type CatalogacoesListResult =
+  | { ok: true; data: CatalogacaoRow[] }
+  | { ok: false; message: string };
+
+export const seriesCatalogacoesQueryOptions = (seriesId: number) =>
+  queryOptions({
+    queryKey: ["catalogacoes", seriesId] as const,
+    queryFn: async (): Promise<CatalogacoesListResult> => {
+      const { data, error } = await supabase
+        .from("catalogacoes")
+        .select("*")
+        .eq("tmdb_series_id", seriesId)
+        .order("created_at", { ascending: false });
+      if (error) {
+        console.error("[OpinaFlix] Falha ao buscar registros da série:", error);
+        return { ok: false, message: "Não foi possível carregar seus registros agora." };
+      }
+      return { ok: true, data: data ?? [] };
+    },
+  });

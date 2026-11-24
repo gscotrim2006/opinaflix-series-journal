@@ -23,10 +23,15 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   REVIEW_MAX_LENGTH,
   buildCatalogacaoInsert,
+  buildCatalogacaoUpdate,
+  formatEpisodeCode,
   formatStars,
+  notaToStars,
+  parseIsoDateLocal,
   starsToNota,
   validateDataVisualizacao,
   validateReview,
+  type CatalogacaoRow,
   type CatalogTarget,
 } from "@/lib/catalogacao";
 import { cn } from "@/lib/utils";
@@ -34,42 +39,49 @@ import { cn } from "@/lib/utils";
 import { PosterImage } from "./SeriesCard";
 import { StarRating } from "./StarRating";
 
-/** Modal reutilizável para catalogar uma série completa ou um episódio. */
+export type CatalogDialogState =
+  | { mode: "create"; target: CatalogTarget; rewatch?: boolean }
+  | { mode: "edit"; target: CatalogTarget; row: CatalogacaoRow };
+
+/** Modal reutilizável para criar, reassistir ou editar catalogação de série/episódio. */
 export function CatalogarDialog({
-  target,
+  state,
   onOpenChange,
 }: {
-  target: CatalogTarget | null;
+  state: CatalogDialogState | null;
   onOpenChange: (open: boolean) => void;
 }) {
+  const formKey = !state
+    ? ""
+    : state.mode === "edit"
+      ? `edit-${state.row.id}`
+      : `create-${state.rewatch ? "re-" : ""}${state.target.tipo}-${state.target.seriesId}-${
+          state.target.tipo === "episodio" ? `${state.target.seasonNumber}-${state.target.episodeNumber}` : ""
+        }`;
+
   return (
-    <Dialog open={target !== null} onOpenChange={onOpenChange}>
+    <Dialog open={state !== null} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto border-border bg-card sm:max-w-lg">
-        {target ? (
-          <CatalogarForm
-            key={`${target.tipo}-${target.seriesId}-${target.tipo === "episodio" ? `${target.seasonNumber}-${target.episodeNumber}` : ""}`}
-            target={target}
-            onDone={() => onOpenChange(false)}
-          />
-        ) : null}
+        {state ? <CatalogarForm key={formKey} state={state} onDone={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function episodeLabel(target: Extract<CatalogTarget, { tipo: "episodio" }>) {
-  const ep = `E${String(target.episodeNumber).padStart(2, "0")}`;
-  return target.seasonNumber === 0 ? `Especial ${ep}` : `T${target.seasonNumber} ${ep}`;
-}
-
-function CatalogarForm({ target, onDone }: { target: CatalogTarget; onDone: () => void }) {
-  const [stars, setStars] = useState<number | null>(null);
-  const [date, setDate] = useState<Date | undefined>(undefined);
+function CatalogarForm({ state, onDone }: { state: CatalogDialogState; onDone: () => void }) {
+  const { target } = state;
+  const isEdit = state.mode === "edit";
+  const isRewatch = state.mode === "create" && Boolean(state.rewatch);
+  const [stars, setStars] = useState<number | null>(() => (isEdit ? notaToStars(state.row.nota) : null));
+  const [date, setDate] = useState<Date | undefined>(() =>
+    isEdit ? parseIsoDateLocal(state.row.data_visualizacao) : undefined,
+  );
   const [dateOpen, setDateOpen] = useState(false);
-  const [review, setReview] = useState("");
+  const [review, setReview] = useState(() => (isEdit ? (state.row.review ?? "") : ""));
   const [error, setError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const isEpisode = target.tipo === "episodio";
+  const epCode = isEpisode ? formatEpisodeCode(target.seasonNumber, target.episodeNumber) : null;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -78,14 +90,28 @@ function CatalogarForm({ target, onDone }: { target: CatalogTarget; onDone: () =
       const reviewCheck = validateReview(review);
       if (!reviewCheck.ok) throw new Error(reviewCheck.error);
 
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("Sua sessão expirou. Entre novamente para catalogar.");
-
-      const row = buildCatalogacaoInsert(auth.user.id, target, {
+      const fields = {
         nota: starsToNota(stars),
         dataVisualizacao: dateCheck.value,
         review: reviewCheck.value,
-      });
+      };
+
+      if (isEdit) {
+        const { error: dbError } = await supabase
+          .from("catalogacoes")
+          .update(buildCatalogacaoUpdate(fields))
+          .eq("id", state.row.id);
+        if (dbError) {
+          console.error("[OpinaFlix] Falha ao atualizar catalogação:", dbError);
+          throw new Error("Não foi possível atualizar agora. Verifique sua conexão e tente de novo.");
+        }
+        return;
+      }
+
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error("Sua sessão expirou. Entre novamente para catalogar.");
+
+      const row = buildCatalogacaoInsert(auth.user.id, target, fields);
       const { error: dbError } = await supabase.from("catalogacoes").insert(row);
       if (dbError) {
         console.error("[OpinaFlix] Falha ao salvar catalogação:", dbError);
@@ -94,15 +120,34 @@ function CatalogarForm({ target, onDone }: { target: CatalogTarget; onDone: () =
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["catalogacoes"] });
-      toast.success(isEpisode ? "Episódio catalogado!" : "Série catalogada!", {
-        description: `${isEpisode ? `${target.seriesTitle} · ${episodeLabel(target)}` : target.seriesTitle} — ${formatStars(stars)}`,
-      });
+      const subject = isEpisode ? `${target.seriesTitle} · ${epCode}` : target.seriesTitle;
+      const title = isEdit
+        ? "Registro atualizado!"
+        : isRewatch
+          ? isEpisode
+            ? "Episódio reassistido!"
+            : "Série reassistida!"
+          : isEpisode
+            ? "Episódio catalogado!"
+            : "Série catalogada!";
+      toast.success(title, { description: `${subject} — ${formatStars(stars)}` });
       onDone();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "Algo deu errado. Tente de novo."),
   });
 
   const reviewLength = review.trim().length;
+  const dialogTitle = isEdit
+    ? isEpisode
+      ? "Editar registro do episódio"
+      : "Editar registro da série"
+    : isRewatch
+      ? isEpisode
+        ? "Reassistir episódio"
+        : "Reassistir série"
+      : isEpisode
+        ? "Catalogar episódio"
+        : "Catalogar série";
 
   return (
     <form
@@ -122,13 +167,13 @@ function CatalogarForm({ target, onDone }: { target: CatalogTarget; onDone: () =
           />
           <div className="min-w-0">
             <DialogTitle className="font-brand text-2xl leading-tight text-primary">
-              {isEpisode ? "Catalogar episódio" : "Catalogar série"}
+              {dialogTitle}
             </DialogTitle>
             <DialogDescription className="mt-1 text-foreground">
               {target.seriesTitle}
               {isEpisode ? (
                 <span className="block text-muted-foreground">
-                  {episodeLabel(target)} · {target.episodeTitle}
+                  {epCode} · {target.episodeTitle}
                 </span>
               ) : null}
             </DialogDescription>
@@ -216,7 +261,7 @@ function CatalogarForm({ target, onDone }: { target: CatalogTarget; onDone: () =
           rows={4}
           maxLength={REVIEW_MAX_LENGTH + 200}
           placeholder={isEpisode ? "O que achou deste episódio?" : "O que achou da série?"}
-          className="resize-y bg-input"
+          className="resize-y border-border bg-secondary text-foreground placeholder:text-muted-foreground"
         />
       </div>
 
@@ -232,7 +277,7 @@ function CatalogarForm({ target, onDone }: { target: CatalogTarget; onDone: () =
         </Button>
         <Button type="submit" variant="brand" disabled={save.isPending}>
           {save.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
-          Salvar catalogação
+          {isEdit ? "Salvar alterações" : "Salvar catalogação"}
         </Button>
       </DialogFooter>
     </form>

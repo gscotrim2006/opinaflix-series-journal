@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { Star } from "lucide-react";
 
-import { formatStars } from "@/lib/catalogacao";
+import { formatStars, notaToStars } from "@/lib/catalogacao";
 import { cn } from "@/lib/utils";
 
 /** Seletor de 0,5 a 5 estrelas. Clique na metade esquerda = meia estrela. */
@@ -80,6 +80,34 @@ export function StarRating({
       </div>
       <span className="min-w-24 text-sm text-muted-foreground" aria-live="polite">
         {formatStars(hover ?? value)}
+      </span>
+    </div>
+  );
+}
+
+/** Exibição somente leitura das estrelas a partir da nota (1–10) do banco. */
+export function StarDisplay({ nota, className }: { nota: number | null; className?: string }) {
+  const stars = notaToStars(nota);
+  if (stars === null) {
+    return <span className={cn("text-sm text-muted-foreground", className)}>Sem nota</span>;
+  }
+  return (
+    <div className={cn("inline-flex items-center gap-2", className)} aria-label={formatStars(stars)}>
+      <div className="flex" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((n) => {
+          const fill = stars >= n ? 100 : stars >= n - 0.5 ? 50 : 0;
+          return (
+            <span key={n} className="relative size-4 shrink-0">
+              <Star className="absolute inset-0 size-full text-muted-foreground/45" strokeWidth={1.5} />
+              <span className="absolute inset-0 overflow-hidden" style={{ width: `${fill}%` }}>
+                <Star className="size-4 fill-star text-star" strokeWidth={1.5} />
+              </span>
+            </span>
+          );
+        })}
+      </div>
+      <span className="text-sm font-medium text-foreground">
+        {stars.toLocaleString("pt-BR", { minimumFractionDigits: stars % 1 ? 1 : 0 })}
       </span>
     </div>
   );

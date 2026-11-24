@@ -3,13 +3,14 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Suspense, useState } from "react";
 import { ArrowLeft, BookmarkPlus, CalendarDays, Clock, Clapperboard, Layers, RefreshCw, Star, Tv, WifiOff } from "lucide-react";
 
-import { CatalogarDialog } from "@/components/opinaflix/CatalogarDialog";
+import { CatalogarDialog, type CatalogDialogState } from "@/components/opinaflix/CatalogarDialog";
 import { PosterImage } from "@/components/opinaflix/SeriesCard";
 import { SectionTitle } from "@/components/opinaflix/SectionTitle";
+import { SeriesRecordsSection, SeriesRecordsSkeleton } from "@/components/opinaflix/SeriesRecordsSection";
 import { StateMessage } from "@/components/opinaflix/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { CatalogTarget } from "@/lib/catalogacao";
+import { catalogTargetFromRow, seriesCatalogacoesQueryOptions } from "@/lib/catalogacao";
 import { seasonQueryOptions, seriesDetailsQueryOptions } from "@/lib/series-queries";
 import { statusLabel, type SeasonSummary } from "@/lib/tmdb.shared";
 import { cn } from "@/lib/utils";
@@ -29,8 +30,11 @@ export const Route = createFileRoute("/_authenticated/serie/$id")({
     },
     stringify: (p) => ({ id: p.id }),
   },
-  loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(seriesDetailsQueryOptions(Number(params.id))),
+  loader: ({ context, params }) => {
+    const seriesId = Number(params.id);
+    void context.queryClient.prefetchQuery(seriesCatalogacoesQueryOptions(seriesId));
+    return context.queryClient.ensureQueryData(seriesDetailsQueryOptions(seriesId));
+  },
   head: ({ loaderData }) => {
     const ok = loaderData?.ok ? loaderData.data : null;
     const title = ok ? `${ok.name}${ok.year ? ` (${ok.year})` : ""} — OpinaFlix` : "Série — OpinaFlix";
@@ -64,7 +68,7 @@ function SeriesPage() {
   const { data: result, isFetching } = useSuspenseQuery(seriesDetailsQueryOptions(seriesId));
   const queryClient = useQueryClient();
   const navigate = useNavigate({ from: "/serie/$id" });
-  const [catalogTarget, setCatalogTarget] = useState<CatalogTarget | null>(null);
+  const [dialogState, setDialogState] = useState<CatalogDialogState | null>(null);
 
   if (!result.ok) {
     return (
@@ -158,13 +162,38 @@ function SeriesPage() {
               variant="brand"
               size="lg"
               className="mt-6"
-              onClick={() => setCatalogTarget({ tipo: "serie", seriesId, seriesTitle: s.name, seriesPoster: s.posterUrl })}
+              onClick={() =>
+                setDialogState({
+                  mode: "create",
+                  target: { tipo: "serie", seriesId, seriesTitle: s.name, seriesPoster: s.posterUrl },
+                })
+              }
             >
               <BookmarkPlus aria-hidden="true" /> Catalogar Série
             </Button>
           </div>
         </div>
       </section>
+
+      <Suspense fallback={<SeriesRecordsSkeleton />}>
+        <SeriesRecordsSection
+          seriesId={seriesId}
+          onEdit={(row) =>
+            setDialogState({
+              mode: "edit",
+              row,
+              target: catalogTargetFromRow(row, { seriesTitle: s.name, seriesPoster: s.posterUrl }),
+            })
+          }
+          onRewatch={(row) =>
+            setDialogState({
+              mode: "create",
+              rewatch: true,
+              target: catalogTargetFromRow(row, { seriesTitle: s.name, seriesPoster: s.posterUrl }),
+            })
+          }
+        />
+      </Suspense>
 
       <section className="mx-auto max-w-6xl px-4 pb-16 md:px-6">
         <SectionTitle highlight="Temporadas" rest="e episódios" />
@@ -196,14 +225,17 @@ function SeriesPage() {
                 seriesId={seriesId}
                 seasonNumber={selected}
                 onCatalog={(ep) =>
-                  setCatalogTarget({
-                    tipo: "episodio",
-                    seriesId,
-                    seriesTitle: s.name,
-                    seriesPoster: s.posterUrl,
-                    seasonNumber: selected,
-                    episodeNumber: ep.episodeNumber,
-                    episodeTitle: ep.name,
+                  setDialogState({
+                    mode: "create",
+                    target: {
+                      tipo: "episodio",
+                      seriesId,
+                      seriesTitle: s.name,
+                      seriesPoster: s.posterUrl,
+                      seasonNumber: selected,
+                      episodeNumber: ep.episodeNumber,
+                      episodeTitle: ep.name,
+                    },
                   })
                 }
               />
@@ -212,7 +244,7 @@ function SeriesPage() {
         )}
       </section>
 
-      <CatalogarDialog target={catalogTarget} onOpenChange={(open) => !open && setCatalogTarget(null)} />
+      <CatalogarDialog state={dialogState} onOpenChange={(open) => !open && setDialogState(null)} />
     </main>
   );
 }

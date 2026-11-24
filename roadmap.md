@@ -13,8 +13,13 @@
 - [x] US005/US006 — Botões "Catalogar Série" e "Catalogar Episódio" na página da série
 - [x] US007/US008 — Modal com estrelas (0,5–5), data opcional, review opcional e confirmação
 
+## Sprint 2 — Parte 2
+- [x] Seção "Meus Registros nesta Série" diferenciando série completa e episódios com estrelas, data e review
+- [x] US010 — Reassistir série ou episódio criando novos registros independentes
+- [x] Edição de nota, data de visualização e review no modal preenchido
+- [x] US009 — Remover apenas a review e excluir registro com modal de confirmação
+
 ## Próximas sprints (protótipos)
-- [ ] Exibir/editar catalogações e reviews no registro do usuário
 - [ ] Página principal com "Em alta" e "Séries populares"
 - [ ] Reviews com nota em estrelas
 - [ ] Séries favoritas no perfil

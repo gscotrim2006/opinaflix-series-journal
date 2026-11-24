@@ -2,10 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildCatalogacaoInsert,
+  buildCatalogacaoUpdate,
+  catalogTargetFromRow,
+  formatCatalogacaoDate,
+  formatEpisodeCode,
   notaToStars,
+  parseIsoDateLocal,
   starsToNota,
   validateDataVisualizacao,
   validateReview,
+  type CatalogacaoRow,
 } from "./catalogacao";
 
 describe("escala de estrelas ↔ nota do banco", () => {
@@ -83,5 +89,76 @@ describe("registro da catalogação", () => {
       fields,
     );
     expect(row).toMatchObject({ tipo: "episodio", season_number: 1, episode_number: 3, episode_title: "Passado e Presente" });
+  });
+
+  it("monta atualização de nota, data e review (incluindo limpeza)", () => {
+    expect(buildCatalogacaoUpdate({ nota: 9, dataVisualizacao: "2026-11-20", review: "Reassisti" })).toEqual({
+      nota: 9,
+      data_visualizacao: "2026-11-20",
+      review: "Reassisti",
+    });
+    expect(buildCatalogacaoUpdate({ nota: null, dataVisualizacao: null, review: null })).toEqual({
+      nota: null,
+      data_visualizacao: null,
+      review: null,
+    });
+  });
+});
+
+describe("formatação e reconstrução de registros salvos", () => {
+  it("formata código de episódio regular e especial", () => {
+    expect(formatEpisodeCode(1, 3)).toBe("T1 E03");
+    expect(formatEpisodeCode(0, 1)).toBe("Especial E01");
+  });
+
+  it("converte data ISO em Date local sem deslocar o dia", () => {
+    const d = parseIsoDateLocal("2026-11-20");
+    expect(d?.getFullYear()).toBe(2026);
+    expect(d?.getMonth()).toBe(10);
+    expect(d?.getDate()).toBe(20);
+    expect(parseIsoDateLocal("2026-02-30")).toBeUndefined();
+    expect(parseIsoDateLocal(null)).toBeUndefined();
+    expect(formatCatalogacaoDate("2026-11-20")).toContain("2026");
+    expect(formatCatalogacaoDate(null)).toBeNull();
+  });
+
+  it("reconstrói alvo de série e de episódio para editar ou reassistir", () => {
+    const base: CatalogacaoRow = {
+      id: "r1",
+      user_id: "u1",
+      created_at: "2026-11-20T12:00:00Z",
+      updated_at: "2026-11-20T12:00:00Z",
+      tipo: "serie",
+      tmdb_series_id: 70523,
+      series_title: "Dark",
+      series_poster: null,
+      season_number: null,
+      episode_number: null,
+      episode_title: null,
+      nota: 8,
+      data_visualizacao: "2026-11-20",
+      review: "Excelente",
+    };
+    const fallback = { seriesTitle: "Dark", seriesPoster: "https://image.tmdb.org/t/p/w500/p.jpg" };
+    expect(catalogTargetFromRow(base, fallback)).toEqual({
+      tipo: "serie",
+      seriesId: 70523,
+      seriesTitle: "Dark",
+      seriesPoster: fallback.seriesPoster,
+    });
+    expect(
+      catalogTargetFromRow(
+        { ...base, tipo: "episodio", season_number: 2, episode_number: 5, episode_title: "Achados e Perdidos" },
+        fallback,
+      ),
+    ).toEqual({
+      tipo: "episodio",
+      seriesId: 70523,
+      seriesTitle: "Dark",
+      seriesPoster: fallback.seriesPoster,
+      seasonNumber: 2,
+      episodeNumber: 5,
+      episodeTitle: "Achados e Perdidos",
+    });
   });
 });
