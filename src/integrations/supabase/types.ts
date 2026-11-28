@@ -100,6 +100,47 @@ export type Database = {
         }
         Relationships: []
       }
+      series_favoritas: {
+        Row: {
+          created_at: string
+          id: string
+          posicao: number
+          series_poster: string | null
+          series_title: string
+          tmdb_series_id: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          posicao: number
+          series_poster?: string | null
+          series_title: string
+          tmdb_series_id: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          posicao?: number
+          series_poster?: string | null
+          series_title?: string
+          tmdb_series_id?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "series_favoritas_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

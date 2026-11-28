@@ -37,3 +37,4 @@ use the editor.
 - Profile photos live in the private `avatars` bucket under `{userId}/`; `profiles.avatar_url` stores the object path and the UI renders short-lived signed URLs (public buckets are blocked in this workspace).
 - Signed-in screens live under `src/routes/_authenticated/` (client-only gate redirecting to `/auth`); users without a username are sent to `/perfil` after sign-in.
 - Catalogações are written from the browser client straight into `catalogacoes` (RLS: owner-only CRUD, no UNIQUE so repeats are allowed); star↔nota conversion and field validation live in `src/lib/catalogacao.ts` so the modal and tests share one rule set.
+- Profile favorites live in `series_favoritas` (fixed positions 1–4, public read, owner-only write) with slot mapping/validation in `src/lib/favoritas.ts`; the profile diary paginates `catalogacoes` via `src/lib/diario.ts` ordered by `data_visualizacao DESC NULLS LAST, created_at DESC`.

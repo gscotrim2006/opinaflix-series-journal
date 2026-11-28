@@ -19,7 +19,12 @@
 - [x] Edição de nota, data de visualização e review no modal preenchido
 - [x] US009 — Remover apenas a review e excluir registro com modal de confirmação
 
+## Sprint 3
+- [x] Tabela `series_favoritas` com até 4 posições fixas por usuário (leitura pública, escrita só do dono)
+- [x] US011 — Página de perfil com foto, nome de usuário, bio e modal "Editar Perfil"
+- [x] US012 — Vitrine de 4 séries favoritas com seletor entre catalogadas e busca no TMDB
+- [x] US013 — Diário de catalogações ordenado por data de visualização com estrelas, tipo e "Carregar mais"
+
 ## Próximas sprints (protótipos)
 - [ ] Página principal com "Em alta" e "Séries populares"
 - [ ] Reviews com nota em estrelas
-- [ ] Séries favoritas no perfil
