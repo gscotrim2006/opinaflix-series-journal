@@ -126,20 +126,6 @@ function EditProfileForm({
     setSaving(true);
 
     const cleanUsername = normalizeUsername(username);
-    if (cleanUsername !== profile?.username) {
-      const { data: taken } = await supabase
-        .from("profiles")
-        .select("id")
-        .eq("username", cleanUsername)
-        .neq("id", userId)
-        .maybeSingle();
-      if (taken) {
-        setSaving(false);
-        setErrors({ username: "Esse nome de usuário já está em uso. Escolha outro." });
-        return;
-      }
-    }
-
     let avatarPath = profile?.avatar_url ?? null;
     const oldPath = avatarPath;
     if (file) {

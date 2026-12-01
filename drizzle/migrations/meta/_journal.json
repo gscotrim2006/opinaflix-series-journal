@@ -29,6 +29,13 @@
       "when": 1795872543030,
       "tag": "0003_create_series_favoritas_and_diary_index",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796135587209,
+      "tag": "0004_restrict_profiles_favorites_avatars_rls",
+      "breakpoints": true
     }
   ]
 }
